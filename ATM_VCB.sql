@@ -1,0 +1,29 @@
+CREATE DATABASE IF NOT EXISTS ATM_VCB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE ATM_VCB;
+
+DROP TABLE IF EXISTS giao_dich;
+DROP TABLE IF EXISTS tai_khoan;
+
+CREATE TABLE tai_khoan (
+    so_the VARCHAR(16) NOT NULL PRIMARY KEY,
+    ten_chu_the VARCHAR(100) NOT NULL,
+    ma_pin CHAR(6) NOT NULL,
+    so_du DOUBLE NOT NULL DEFAULT 0,
+    bi_khoa TINYINT(1) NOT NULL DEFAULT 0
+);
+
+CREATE TABLE giao_dich (
+    ma_gd INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    so_the VARCHAR(16) NOT NULL,
+    loai_gd VARCHAR(50) NOT NULL,
+    so_tien DOUBLE NOT NULL,
+    phi_gd DOUBLE NOT NULL DEFAULT 0,
+    so_du_sau DOUBLE NOT NULL,
+    the_nhan VARCHAR(16) NULL,
+    thoi_gian TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_giaodich_taikhoan FOREIGN KEY (so_the) REFERENCES tai_khoan(so_the)
+);
+
+INSERT INTO tai_khoan (so_the, ten_chu_the, ma_pin, so_du, bi_khoa) VALUES
+('9704360012345678', 'NGUYEN VAN A', '123456', 5000000, 0),
+('9704360088889999', 'TRAN THI B', '654321', 2500000, 0);

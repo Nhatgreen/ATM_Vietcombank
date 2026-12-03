@@ -95,9 +95,14 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
     }
 
     private void khoiTaoDuLieuMau() {
-        danhSachTaiKhoan = new TaiKhoan[2];
-        danhSachTaiKhoan[0] = new TaiKhoan("9704360012345678", "NGUYEN VAN A", "123456", 5000000);
-        danhSachTaiKhoan[1] = new TaiKhoan("9704360088889999", "TRAN THI B", "654321", 2500000);
+        try {
+            danhSachTaiKhoan = KetNoiCSDL.taiDanhSachTaiKhoan();
+        } catch (Exception ex) {
+            danhSachTaiKhoan = new TaiKhoan[0];
+            JOptionPane.showMessageDialog(this,
+                    "Không kết nối được MySQL (ATM_VCB)!\nVui lòng bật MySQL và chạy script ATM_VCB.sql.\nChi tiết: " + ex.getMessage(),
+                    "Vietcombank ATM - JDBC", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     public void GUI() {
@@ -814,10 +819,11 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
 
         JPanel pnChonThe = new JPanel(new BorderLayout(6, 0));
         pnChonThe.setOpaque(false);
-        cboTheMau = new JComboBox<>(new String[]{
-            "9704360012345678 - NGUYEN VAN A",
-            "9704360088889999 - TRAN THI B"
-        });
+        String[] dsNhanThe = new String[danhSachTaiKhoan.length];
+        for (int i = 0; i < danhSachTaiKhoan.length; i++) {
+            dsNhanThe[i] = danhSachTaiKhoan[i].getSoThe() + " - " + danhSachTaiKhoan[i].getTenChuThe();
+        }
+        cboTheMau = new JComboBox<>(dsNhanThe);
         btnTheVaoRa = new JButton("Đưa thẻ vào");
         btnTheVaoRa.setBackground(MAU_XANH_NUT);
         btnTheVaoRa.setForeground(Color.WHITE);
@@ -917,19 +923,39 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
     }
 
     private void capNhatManHinhChao() {
-        TaiKhoan tk1 = danhSachTaiKhoan[0];
-        TaiKhoan tk2 = danhSachTaiKhoan[1];
-        String khoa1 = tk1.isBiKhoa() ? (tiengViet ? " (Đã khóa)" : " (Locked)") : "";
-        String khoa2 = tk2.isBiKhoa() ? (tiengViet ? " (Đã khóa)" : " (Locked)") : "";
+        try {
+            danhSachTaiKhoan = KetNoiCSDL.taiDanhSachTaiKhoan();
+        } catch (Exception ex) {
+        }
+
+        StringBuilder dsHtml = new StringBuilder();
+        for (int i = 0; i < danhSachTaiKhoan.length; i++) {
+            TaiKhoan tk = danhSachTaiKhoan[i];
+            String khoa = tk.isBiKhoa() ? (tiengViet ? " (Đã khóa)" : " (Locked)") : "";
+            String pinMacDinh = tk.getSoThe().equals("9704360012345678") ? " | PIN: 123456"
+                    : (tk.getSoThe().equals("9704360088889999") ? " | PIN: 654321" : "");
+            if (i > 0) {
+                dsHtml.append("<br>");
+            }
+            if (tiengViet) {
+                dsHtml.append("- Thẻ ").append(i + 1).append(": ").append(tk.getSoThe())
+                      .append(pinMacDinh).append(" | Số dư: ").append(dinhDangTienNgan(tk.getSoDu())).append(khoa);
+            } else {
+                dsHtml.append("- Card ").append(i + 1).append(": ").append(tk.getSoThe())
+                      .append(pinMacDinh).append(" | Balance: ").append(dinhDangTienNgan(tk.getSoDu())).append(khoa);
+            }
+        }
+        if (danhSachTaiKhoan.length == 0) {
+            dsHtml.append(tiengViet ? "(Chưa có dữ liệu từ CSDL MySQL)" : "(No data loaded from MySQL)");
+        }
 
         if (tiengViet) {
             lblNoiDungChao.setText(
                     "<html><div style='text-align:center; width:450px;'>"
                     + "Vui lòng đưa thẻ ATM Vietcombank vào khe đọc thẻ phía dưới "
                     + "hoặc bấm nút <b>Đưa thẻ mẫu vào</b> để bắt đầu giao dịch.<br><br>"
-                    + "<b>Tài khoản thử nghiệm:</b><br>"
-                    + "- Thẻ 1: " + tk1.getSoThe() + " | PIN: 123456 | Số dư: " + dinhDangTienNgan(tk1.getSoDu()) + khoa1 + "<br>"
-                    + "- Thẻ 2: " + tk2.getSoThe() + " | PIN: 654321 | Số dư: " + dinhDangTienNgan(tk2.getSoDu()) + khoa2
+                    + "<b>Tài khoản thử nghiệm (MySQL JDBC):</b><br>"
+                    + dsHtml.toString()
                     + "</div></html>"
             );
         } else {
@@ -937,9 +963,8 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
                     "<html><div style='text-align:center; width:450px;'>"
                     + "Please insert your Vietcombank ATM card into the slot below "
                     + "or click <b>Insert Demo Card</b> to start a transaction.<br><br>"
-                    + "<b>Demo Accounts:</b><br>"
-                    + "- Card 1: " + tk1.getSoThe() + " | PIN: 123456 | Balance: " + dinhDangTienNgan(tk1.getSoDu()) + khoa1 + "<br>"
-                    + "- Card 2: " + tk2.getSoThe() + " | PIN: 654321 | Balance: " + dinhDangTienNgan(tk2.getSoDu()) + khoa2
+                    + "<b>Demo Accounts (MySQL JDBC):</b><br>"
+                    + dsHtml.toString()
                     + "</div></html>"
             );
         }
@@ -1084,6 +1109,18 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
             return;
         }
         TaiKhoan theChon = danhSachTaiKhoan[viTri];
+        try {
+            TaiKhoan moiNhat = KetNoiCSDL.taiTaiKhoanTheoSoThe(theChon.getSoThe());
+            if (moiNhat != null) {
+                theChon = moiNhat;
+                danhSachTaiKhoan[viTri] = moiNhat;
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    (tiengViet ? "Lỗi đọc dữ liệu thẻ từ MySQL: " : "MySQL error: ") + ex.getMessage(),
+                    "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         if (theChon.isBiKhoa()) {
             JOptionPane.showMessageDialog(this,
                     tiengViet ? "Thẻ này đã bị khóa do nhập sai PIN 3 lần!" : "This card is locked!",
@@ -1156,6 +1193,10 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
             txtPin.setText("");
             if (soLanSaiPin >= 3) {
                 taiKhoanHienTai.setBiKhoa(true);
+                try {
+                    KetNoiCSDL.capNhatTrangThaiKhoa(taiKhoanHienTai.getSoThe(), true);
+                } catch (Exception ex) {
+                }
                 traTheVeManHinhChao(tiengViet
                         ? "Bạn đã nhập sai PIN quá 3 lần. Thẻ đã bị khóa tạm thời!"
                         : "Incorrect PIN 3 times. Card temporarily locked!");
@@ -1186,9 +1227,20 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
 
         final double phi = 1000;
         final double vat = 100;
-        if (!taiKhoanHienTai.rutTien(soTien, phi + vat)) {
+        try {
+            if (!KetNoiCSDL.thucHienRutTien(taiKhoanHienTai.getSoThe(), soTien, phi + vat)) {
+                JOptionPane.showMessageDialog(this,
+                        tiengViet ? "Số dư tài khoản không đủ (tính cả phí 1,100 VND)!" : "Insufficient balance!",
+                        "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+            TaiKhoan sauRut = KetNoiCSDL.taiTaiKhoanTheoSoThe(taiKhoanHienTai.getSoThe());
+            if (sauRut != null) {
+                taiKhoanHienTai = sauRut;
+            }
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
-                    tiengViet ? "Số dư tài khoản không đủ (tính cả phí 1,100 VND)!" : "Insufficient balance!",
+                    (tiengViet ? "Lỗi cập nhật CSDL MySQL: " : "MySQL update error: ") + ex.getMessage(),
                     "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
             return;
         }
@@ -1216,6 +1268,13 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
         if (taiKhoanHienTai == null) {
             return;
         }
+        try {
+            TaiKhoan moiNhat = KetNoiCSDL.taiTaiKhoanTheoSoThe(taiKhoanHienTai.getSoThe());
+            if (moiNhat != null) {
+                taiKhoanHienTai = moiNhat;
+            }
+        } catch (Exception ex) {
+        }
         loaiGiaoDichCuoi = tiengViet ? "VẤN TIN SỐ DƯ" : "BALANCE INQUIRY";
         soTienGiaoDichCuoi = 0;
         phiGiaoDichCuoi = 0;
@@ -1241,14 +1300,16 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
         String chuoiTien = txtTienChuyen.getText().trim().replace(",", "").replace(" ", "");
 
         TaiKhoan timThay = null;
-        for (int i = 0; i < danhSachTaiKhoan.length; i++) {
-            if (danhSachTaiKhoan[i].getSoThe().equals(stkNhan)) {
-                timThay = danhSachTaiKhoan[i];
-                break;
-            }
+        try {
+            timThay = KetNoiCSDL.taiTaiKhoanTheoSoThe(stkNhan);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    (tiengViet ? "Lỗi truy vấn CSDL MySQL: " : "MySQL query error: ") + ex.getMessage(),
+                    "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
+            return;
         }
 
-        if (timThay == null || timThay == taiKhoanHienTai) {
+        if (timThay == null || timThay.getSoThe().equals(taiKhoanHienTai.getSoThe())) {
             JOptionPane.showMessageDialog(this,
                     tiengViet ? "Số thẻ/tài khoản nhận không hợp lệ hoặc trùng với thẻ đang dùng!" : "Invalid beneficiary account!",
                     "Vietcombank ATM", JOptionPane.WARNING_MESSAGE);
@@ -1264,11 +1325,15 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
                         "Vietcombank ATM", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            if (!taiKhoanHienTai.chuyenKhoan(nguoiNhan, soTien)) {
+            if (!KetNoiCSDL.thucHienChuyenKhoan(taiKhoanHienTai.getSoThe(), nguoiNhan.getSoThe(), soTien)) {
                 JOptionPane.showMessageDialog(this,
                         tiengViet ? "Số dư không đủ để chuyển khoản!" : "Insufficient balance!",
                         "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
                 return;
+            }
+            TaiKhoan sauChuyen = KetNoiCSDL.taiTaiKhoanTheoSoThe(taiKhoanHienTai.getSoThe());
+            if (sauChuyen != null) {
+                taiKhoanHienTai = sauChuyen;
             }
 
             chayTacVuCoCho(tiengViet ? "Đang chuyển khoản..." : "Transferring funds...", new Runnable() {
@@ -1287,6 +1352,10 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
                     tiengViet ? "Vui lòng nhập số tiền hợp lệ!" : "Please enter a valid amount!",
+                    "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    (tiengViet ? "Lỗi chuyển khoản trên MySQL: " : "MySQL transfer error: ") + ex.getMessage(),
                     "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -1324,11 +1393,17 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
             return;
         }
 
-        if (taiKhoanHienTai.doiPin(pinCu, pinMoi)) {
+        try {
+            if (KetNoiCSDL.doiPin(taiKhoanHienTai.getSoThe(), pinCu, pinMoi) && taiKhoanHienTai.doiPin(pinCu, pinMoi)) {
+                JOptionPane.showMessageDialog(this,
+                        tiengViet ? "Đổi mã PIN thành công!" : "PIN changed successfully!",
+                        "Vietcombank ATM", JOptionPane.INFORMATION_MESSAGE);
+                hienThiManHinh("MENU");
+            }
+        } catch (Exception ex) {
             JOptionPane.showMessageDialog(this,
-                    tiengViet ? "Đổi mã PIN thành công!" : "PIN changed successfully!",
-                    "Vietcombank ATM", JOptionPane.INFORMATION_MESSAGE);
-            hienThiManHinh("MENU");
+                    (tiengViet ? "Lỗi đổi PIN trên MySQL: " : "MySQL PIN update error: ") + ex.getMessage(),
+                    "Vietcombank ATM", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -1580,12 +1655,20 @@ public class ATM_Vietcombank extends JFrame implements ActionListener, Runnable 
                     tiengViet ? "Dịch vụ T.T. Bảo hiểm & DVTC đang được mô phỏng!" : "Insurance & Financial Services demo!",
                     "Vietcombank ATM", JOptionPane.INFORMATION_MESSAGE);
         } else if (src == btnMenuPhai[0]) {
-            JOptionPane.showMessageDialog(this,
-                    (tiengViet ? "Thông tin chủ thẻ:\nHọ tên: " : "Cardholder info:\nName: ")
-                            + taiKhoanHienTai.getTenChuThe()
-                            + "\nSố thẻ: " + taiKhoanHienTai.laySoTheAn()
-                            + "\nTrạng thái: Đang hoạt động",
-                    "Vietcombank ATM", JOptionPane.INFORMATION_MESSAGE);
+            String lichSu = "";
+            try {
+                lichSu = KetNoiCSDL.layLichSuGanNhat(taiKhoanHienTai.getSoThe(), 5);
+            } catch (Exception ex) {
+                lichSu = "";
+            }
+            String thongTin = (tiengViet ? "Thông tin chủ thẻ:\nHọ tên: " : "Cardholder info:\nName: ")
+                    + taiKhoanHienTai.getTenChuThe()
+                    + "\nSố thẻ: " + taiKhoanHienTai.laySoTheAn()
+                    + "\nTrạng thái: Đang hoạt động";
+            if (!lichSu.isEmpty()) {
+                thongTin += (tiengViet ? "\n\n5 giao dịch gần nhất (MySQL):\n" : "\n\nRecent transactions (MySQL):\n") + lichSu;
+            }
+            JOptionPane.showMessageDialog(this, thongTin, "Vietcombank ATM", JOptionPane.INFORMATION_MESSAGE);
         } else if (src == btnMenuPhai[1]) {
             txtStkNhan.setText("");
             txtTienChuyen.setText("");
